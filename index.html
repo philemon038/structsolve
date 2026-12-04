@@ -1,873 +1,228 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="description" content="StructSolve: truss analysis, slope-deflection beams and steel design checks in the browser.">
 <title>StructSolve — Structural Analysis</title>
-<style>
-  :root {
-    --bg: #f5f7fa; --panel: #ffffff; --ink: #1d2433; --muted: #6b7385; --line: #d9dee8;
-    --accent: #1f6feb; --tension: #1f6feb; --compression: #d1242f; --zero: #8b93a5;
-    --ok: #1a7f37; --bad: #cf222e; --radius: 12px;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #0f1420; --panel: #171e2e; --ink: #e6eaf2; --muted: #9aa4b8; --line: #2a3347;
-      --accent: #58a6ff; --tension: #58a6ff; --compression: #ff7b72; --zero: #8b93a5;
-      --ok: #3fb950; --bad: #ff7b72;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #0f1420; --panel: #171e2e; --ink: #e6eaf2; --muted: #9aa4b8; --line: #2a3347;
-    --accent: #58a6ff; --tension: #58a6ff; --compression: #ff7b72; --zero: #8b93a5;
-    --ok: #3fb950; --bad: #ff7b72;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header { padding: 18px 16px 8px; max-width: 1200px; margin: 0 auto; }
-  h1 { font-size: 22px; margin: 0; }
-  header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
-  nav.tabs { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1200px; margin: 12px auto 0; padding: 0 16px; }
-  nav.tabs button { border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit; }
-  nav.tabs button[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
-  main { max-width: 1200px; margin: 0 auto; padding: 14px 16px 60px; }
-  .view { display: none; }
-  .view.active { display: block; }
-  .grid { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 16px; align-items: start; }
-  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
-  .card h2 { font-size: 16px; margin: 0 0 10px; }
-  .card h3 { font-size: 14px; margin: 12px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 5px 4px; border-bottom: 1px solid var(--line); }
-  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  input, select { width: 100%; padding: 6px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; min-width: 0; }
-  input[type="number"] { font-variant-numeric: tabular-nums; }
-  .row-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 18px; padding: 0 4px; }
-  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-  button.btn { border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 8px 12px; border-radius: 8px; cursor: pointer; font: inherit; }
-  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
-  button.btn:hover { filter: brightness(1.05); }
-  .msg { padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
-  .msg.err { background: rgba(207,34,46,.1); color: var(--bad); border: 1px solid var(--bad); }
-  .msg.warn { background: rgba(176,136,0,.1); border: 1px solid #b08800; }
-  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-  .pill.t { background: rgba(31,111,235,.15); color: var(--tension); }
-  .pill.c { background: rgba(209,36,47,.15); color: var(--compression); }
-  .pill.z { background: rgba(139,147,165,.2); color: var(--zero); }
-  .pill.ok { background: rgba(26,127,55,.15); color: var(--ok); }
-  .pill.bad { background: rgba(207,34,46,.15); color: var(--bad); }
-  svg { width: 100%; height: auto; display: block; }
-  .muted { color: var(--muted); font-size: 13px; }
-  .field { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .field label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
-  ol.steps { padding-left: 20px; margin: 6px 0; font-size: 14px; }
-  ol.steps li { margin-bottom: 4px; }
-  code, .formula { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--bg); padding: 1px 5px; border-radius: 5px; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 10px; }
-  .kpi { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
-  .kpi b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
-  .kpi span { font-size: 12px; color: var(--muted); }
-  .scroll { overflow-x: auto; }
-  .legend { display: flex; gap: 12px; font-size: 13px; color: var(--muted); flex-wrap: wrap; margin-top: 4px; }
-  .legend i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header>
-  <h1>StructSolve</h1>
-  <p>Truss analysis (direct stiffness), continuous beams (slope-deflection), and steel design checks. Units: kN, m, kN·m.</p>
-</header>
-<nav class="tabs" role="tablist">
-  <button role="tab" aria-selected="true" data-tab="truss">2D Truss</button>
-  <button role="tab" aria-selected="false" data-tab="beam">Continuous Beam</button>
-  <button role="tab" aria-selected="false" data-tab="design">Design Checks</button>
-</nav>
-<main>
 
-<!-- ============ TRUSS ============ -->
-<section class="view active" id="view-truss">
-  <div class="grid">
-    <div>
-      <div class="card">
-        <h2>Nodes</h2>
-        <table><thead><tr><th>#</th><th>x (m)</th><th>y (m)</th><th></th></tr></thead><tbody id="t-nodes"></tbody></table>
-        <div class="btns"><button class="btn" id="t-add-node">+ Node</button></div>
-      </div>
-      <div class="card">
-        <h2>Members</h2>
-        <table><thead><tr><th>#</th><th>From</th><th>To</th><th>A (m²)</th><th></th></tr></thead><tbody id="t-members"></tbody></table>
-        <div class="btns"><button class="btn" id="t-add-member">+ Member</button></div>
-        <p class="muted">E is set for all members below (kN/m²).</p>
-        <div class="field"><label>E (kN/m²)<input type="number" id="t-E" value="200000000" step="any"></label></div>
-      </div>
-      <div class="card">
-        <h2>Supports</h2>
-        <table><thead><tr><th>Node</th><th>Type</th><th></th></tr></thead><tbody id="t-supports"></tbody></table>
-        <div class="btns"><button class="btn" id="t-add-support">+ Support</button></div>
-      </div>
-      <div class="card">
-        <h2>Joint loads</h2>
-        <table><thead><tr><th>Node</th><th>Fx (kN)</th><th>Fy (kN)</th><th></th></tr></thead><tbody id="t-loads"></tbody></table>
-        <div class="btns"><button class="btn" id="t-add-load">+ Load</button></div>
-      </div>
-      <div class="btns">
-        <button class="btn primary" id="t-solve">Analyse truss</button>
-        <button class="btn" id="t-example">Load example</button>
-      </div>
-    </div>
-    <div>
-      <div id="t-msg"></div>
-      <div class="card">
-        <h2>Structure</h2>
-        <div class="scroll"><svg id="t-svg" viewBox="0 0 640 360" aria-label="Truss diagram"></svg></div>
-        <div class="legend"><span><i style="background:var(--tension)"></i>Tension</span><span><i style="background:var(--compression)"></i>Compression</span><span><i style="background:var(--zero)"></i>Zero force</span></div>
-      </div>
-      <div class="card" id="t-results" style="display:none">
-        <h2>Results</h2>
-        <h3>Support reactions</h3>
-        <div class="scroll"><table><thead><tr><th>Node</th><th class="num">Rx (kN)</th><th class="num">Ry (kN)</th></tr></thead><tbody id="t-reac"></tbody></table></div>
-        <h3>Member axial forces</h3>
-        <div class="scroll"><table><thead><tr><th>Member</th><th class="num">Length (m)</th><th class="num">N (kN)</th><th>State</th></tr></thead><tbody id="t-forces"></tbody></table></div>
-        <h3>Equilibrium check</h3>
-        <p id="t-eq" class="muted"></p>
-        <h3>Method</h3>
-        <ol class="steps" id="t-steps"></ol>
-      </div>
-    </div>
-  </div>
-</section>
+<!-- Icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M3 18 L12 5 L21 18 Z M3 18 H21" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="5" r="2" fill="#fff"/></symbol>
+    <symbol id="i-truss" viewBox="0 0 24 24"><path d="M3 18 H21 M3 18 L12 6 L21 18 M12 6 V18 M7.5 12 H16.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-beam" viewBox="0 0 24 24"><path d="M2 9 H22 M6 9 V3 M12 9 V16 M12 16 L10 19 M12 16 L14 19 M18 9 V16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4 14 L7 19 H1 Z" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+    <symbol id="i-design" viewBox="0 0 24 24"><path d="M12 3 L19 6 V11.5 C19 16 16 19.5 12 21 C8 19.5 5 16 5 11.5 V6 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12 L11 14 L15 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5 V19 M5 12 H19" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6 L18 18 M18 6 L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5 L19 12 L8 19 Z" fill="currentColor"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3 L13.8 9.2 L20 11 L13.8 12.8 L12 19 L10.2 12.8 L4 11 L10.2 9.2 Z" fill="currentColor"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5 A8 8 0 1 1 9.5 4 A6.5 6.5 0 0 0 20 14.5 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2V4 M12 20V22 M2 12H4 M20 12H22 M4.9 4.9L6.3 6.3 M17.7 17.7L19.1 19.1 M4.9 19.1L6.3 17.7 M17.7 6.3L19.1 4.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12.5 L11 15.5 L16 9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5 V13 M12 16.2 V16.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7 H20 M9 7 V4.5 H15 V7 M6.5 7 L7.5 20 H16.5 L17.5 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M3 3 L10 21 L12.5 13.5 L20 11 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20 V4 M4 20 H20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M7 15 C10 6, 14 18, 19 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6 H20 M9 12 H20 M9 18 H20 M4.5 6 H4.6 M4.5 12 H4.6 M4.5 18 H4.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-steps" viewBox="0 0 24 24"><path d="M4 18 H9 V13 H14 V8 H20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
 
-<!-- ============ BEAM ============ -->
-<section class="view" id="view-beam">
-  <div class="grid">
-    <div>
-      <div class="card">
-        <h2>Spans</h2>
-        <p class="muted">Point loads: enter as <code>P@a</code> separated by commas, e.g. <code>20@2, 10@4</code>. P is downward (kN), a is from the span's left end (m).</p>
-        <table><thead><tr><th>#</th><th>L (m)</th><th>EI (kN·m²)</th><th>w (kN/m)</th><th>Point loads</th><th></th></tr></thead><tbody id="b-spans"></tbody></table>
-        <div class="btns"><button class="btn" id="b-add-span">+ Span</button></div>
-      </div>
-      <div class="card">
-        <h2>Supports</h2>
-        <p class="muted">Fixed = rotation and translation restrained. Pinned/roller = moment-free end. Free = no support (only valid at a cantilever end).</p>
-        <table><thead><tr><th>Node</th><th>Type</th></tr></thead><tbody id="b-supports"></tbody></table>
-      </div>
-      <div class="btns">
-        <button class="btn primary" id="b-solve">Analyse beam</button>
-        <button class="btn" id="b-example">Load example</button>
-      </div>
+<div class="app">
+  <!-- ============ Sidebar / bottom tabs ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark"><svg><use href="#i-logo"/></svg></div>
+      <div><h1>StructSolve</h1><small>Structural analysis suite</small></div>
     </div>
-    <div>
-      <div id="b-msg"></div>
-      <div class="card" id="b-results" style="display:none">
-        <h2>Diagrams</h2>
-        <div class="scroll"><svg id="b-svg" viewBox="0 0 700 420" aria-label="Beam diagrams"></svg></div>
-        <div class="kpis" id="b-kpis"></div>
-        <h3>Support reactions and moments</h3>
-        <div class="scroll"><table><thead><tr><th>Node</th><th>Type</th><th class="num">Ry (kN)</th><th class="num">M (kN·m)</th><th class="num">θ (rad)</th></tr></thead><tbody id="b-reac"></tbody></table></div>
-        <h3>Span end moments (clockwise positive on member)</h3>
-        <div class="scroll"><table><thead><tr><th>Span</th><th class="num">M_left</th><th class="num">M_right</th></tr></thead><tbody id="b-ends"></tbody></table></div>
-        <h3>Equilibrium check</h3>
-        <p id="b-eq" class="muted"></p>
-        <h3>Method</h3>
-        <ol class="steps" id="b-steps"></ol>
-      </div>
+    <div class="nav-label">Analysis</div>
+    <button class="nav-btn" role="tab" aria-selected="true" data-view="truss"><svg><use href="#i-truss"/></svg><span>Truss</span></button>
+    <button class="nav-btn" role="tab" aria-selected="false" data-view="beam"><svg><use href="#i-beam"/></svg><span>Beam</span></button>
+    <div class="nav-label">Design</div>
+    <button class="nav-btn" role="tab" aria-selected="false" data-view="design"><svg><use href="#i-design"/></svg><span>Checks</span></button>
+    <div class="sidebar-foot">
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle theme">
+        <span>Theme</span>
+        <svg width="18" height="18" id="theme-icon"><use href="#i-moon"/></svg>
+      </button>
+      <div class="pill-note">Units: kN · m · kN·m</div>
     </div>
-  </div>
-</section>
+  </aside>
 
-<!-- ============ DESIGN ============ -->
-<section class="view" id="view-design">
-  <div class="grid">
-    <div>
-      <div class="card">
-        <h2>Compression / tension member</h2>
-        <div class="field">
-          <label>Axial force N (kN, +tension)<input type="number" id="d-N" value="-120" step="any"></label>
-          <label>Gross area A (cm²)<input type="number" id="d-A" value="20" step="any"></label>
-          <label>Yield fy (MPa)<input type="number" id="d-fy" value="250" step="any"></label>
-          <label>Effective length KL (m)<input type="number" id="d-KL" value="3" step="any"></label>
-          <label>Radius of gyration r (mm)<input type="number" id="d-r" value="50" step="any"></label>
+  <main class="content">
+    <!-- ============ TRUSS ============ -->
+    <section class="view active" id="view-truss">
+      <header class="page-head">
+        <div><h2>2D Truss</h2><p>Direct stiffness method. Edit the model, then analyse.</p></div>
+        <div class="actions" style="margin:0">
+          <button class="btn" id="t-example"><svg><use href="#i-spark"/></svg>Example</button>
+          <button class="btn btn-primary" id="t-solve"><svg><use href="#i-play"/></svg>Analyse</button>
         </div>
-        <div class="btns"><button class="btn primary" id="d-check">Check member</button></div>
-      </div>
-      <div class="card">
-        <h2>Beam flexure</h2>
-        <div class="field">
-          <label>Design moment M (kN·m)<input type="number" id="f-M" value="60" step="any"></label>
-          <label>Plastic section modulus Z (cm³)<input type="number" id="f-Z" value="800" step="any"></label>
-          <label>Yield fy (MPa)<input type="number" id="f-fy" value="250" step="any"></label>
+      </header>
+      <div class="split">
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h3><svg><use href="#i-cursor"/></svg>Nodes</h3></div>
+            <table class="tbl"><thead><tr><th>#</th><th>x (m)</th><th>y (m)</th><th></th></tr></thead><tbody id="t-nodes"></tbody></table>
+            <button class="add-row" data-add="nodes">+ Add node</button>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3><svg><use href="#i-truss"/></svg>Members</h3></div>
+            <table class="tbl"><thead><tr><th>#</th><th>From</th><th>To</th><th>A (m²)</th><th></th></tr></thead><tbody id="t-members"></tbody></table>
+            <button class="add-row" data-add="members">+ Add member</button>
+            <div class="field" style="margin-top:12px"><span>Modulus E (kN/m²)</span><input type="number" id="t-E" value="200000000" step="any"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3><svg><use href="#i-design"/></svg>Supports</h3></div>
+            <table class="tbl"><thead><tr><th>Node</th><th>Type</th><th></th></tr></thead><tbody id="t-supports"></tbody></table>
+            <button class="add-row" data-add="supports">+ Add support</button>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3><svg><use href="#i-steps"/></svg>Joint loads</h3></div>
+            <table class="tbl"><thead><tr><th>Node</th><th>Fx (kN)</th><th>Fy (kN)</th><th></th></tr></thead><tbody id="t-loads"></tbody></table>
+            <button class="add-row" data-add="loads">+ Add load</button>
+          </div>
         </div>
-        <div class="btns"><button class="btn primary" id="f-check">Check beam</button></div>
-        <p class="muted">Tip: copy the largest member force from the truss tab and the largest moment from the beam tab.</p>
-      </div>
-    </div>
-    <div>
-      <div class="card" id="d-result"><h2>Member check</h2><p class="muted">Enter values and press Check member.</p></div>
-      <div class="card" id="f-result"><h2>Beam check</h2><p class="muted">Enter values and press Check beam.</p></div>
-      <div class="card">
-        <h2>Basis</h2>
-        <ul class="muted" style="padding-left:18px">
-          <li>Tension: φ<sub>t</sub> = 0.9, capacity = φ·f<sub>y</sub>·A.</li>
-          <li>Compression: AISC-style column curve. λ = KL/r; F<sub>e</sub> = π²E/λ²; F<sub>cr</sub> = f<sub>y</sub>·0.658^(f<sub>y</sub>/F<sub>e</sub>) if λ ≤ 4.71√(E/f<sub>y</sub>), else 0.877F<sub>e</sub>. φ<sub>c</sub> = 0.9.</li>
-          <li>Flexure: φ = 0.9, M<sub>n</sub> = f<sub>y</sub>·Z (full plastic capacity, laterally braced).</li>
-          <li>Check your course's design code before relying on these results; they are a teaching aid.</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
 
-</main>
-
-<script>
-/*
- * StructSolve engine: pure calculation core (no DOM).
- * Units: kN, m, kN·m. E in kN/m² (steel 2.0e8), A in m², EI in kN·m².
- * Sign conventions:
- *   Truss: tension positive.
- *   Beam: loads positive downward. Slope-deflection end moments are clockwise-positive.
- *         Bending moment diagram is sagging-positive.
- */
-(function (root) {
-  'use strict';
-
-  // ---------- Linear algebra ----------
-  function solveLinear(A, b) {
-    const n = b.length;
-    let scale = 0;
-    for (const row of A) for (const v of row) scale = Math.max(scale, Math.abs(v));
-    const tol = Math.max(scale, 1) * 1e-10;
-    const M = A.map((row, i) => [...row, b[i]]);
-    for (let c = 0; c < n; c++) {
-      let p = c;
-      for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
-      if (Math.abs(M[p][c]) < tol) {
-        throw new Error('The system is singular: the structure is unstable or not fully restrained.');
-      }
-      [M[c], M[p]] = [M[p], M[c]];
-      for (let r = c + 1; r < n; r++) {
-        const f = M[r][c] / M[c][c];
-        if (f === 0) continue;
-        for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
-      }
-    }
-    const x = new Array(n).fill(0);
-    for (let r = n - 1; r >= 0; r--) {
-      let s = M[r][n];
-      for (let k = r + 1; k < n; k++) s -= M[r][k] * x[k];
-      x[r] = s / M[r][r];
-    }
-    return x;
-  }
-
-  // ---------- 2D truss: direct stiffness method ----------
-  // model = { nodes:[{x,y}], members:[{i,j,E,A}], supports:[{node,rx,ry}], loads:[{node,fx,fy}] }
-  function solveTruss(model) {
-    const n = model.nodes.length;
-    const nd = 2 * n;
-    if (n < 2) throw new Error('A truss needs at least two nodes.');
-    if (!model.members.length) throw new Error('Add at least one member.');
-    const K = Array.from({ length: nd }, () => new Array(nd).fill(0));
-    const steps = [];
-
-    const members = model.members.map((m, idx) => {
-      const a = model.nodes[m.i], b = model.nodes[m.j];
-      if (!a || !b || m.i === m.j) throw new Error(`Member ${idx + 1} is not connected to two different nodes.`);
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const L = Math.hypot(dx, dy);
-      if (L < 1e-9) throw new Error(`Member ${idx + 1} has zero length.`);
-      const c = dx / L, s = dy / L;
-      const k = (m.E * m.A) / L;
-      const dof = [2 * m.i, 2 * m.i + 1, 2 * m.j, 2 * m.j + 1];
-      const kl = [
-        [c * c, c * s, -c * c, -c * s],
-        [c * s, s * s, -c * s, -s * s],
-        [-c * c, -c * s, c * c, c * s],
-        [-c * s, -s * s, c * s, s * s],
-      ];
-      for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) K[dof[r]][dof[q]] += k * kl[r][q];
-      return { ...m, id: idx + 1, L, c, s, k, dof };
-    });
-    steps.push(`Element stiffness: k = EA/L · [c², cs, −c², −cs; …] for each of ${members.length} members.`);
-
-    const F = new Array(nd).fill(0);
-    for (const ld of model.loads || []) {
-      F[2 * ld.node] += ld.fx || 0;
-      F[2 * ld.node + 1] += ld.fy || 0;
-    }
-    const restrained = new Array(nd).fill(false);
-    for (const sp of model.supports || []) {
-      if (sp.rx) restrained[2 * sp.node] = true;
-      if (sp.ry) restrained[2 * sp.node + 1] = true;
-    }
-    const free = [];
-    for (let d = 0; d < nd; d++) if (!restrained[d]) free.push(d);
-    steps.push(`Degrees of freedom: ${nd} total, ${restrained.filter(Boolean).length} restrained, ${free.length} free.`);
-
-    const Kff = free.map(r => free.map(c => K[r][c]));
-    const Ff = free.map(d => F[d]);
-    const uf = free.length ? solveLinear(Kff, Ff) : [];
-    steps.push('Solved [K_ff]{u_f} = {F_f} for the free nodal displacements.');
-
-    const u = new Array(nd).fill(0);
-    free.forEach((d, k) => (u[d] = uf[k]));
-
-    const reactionsByDof = {};
-    for (let d = 0; d < nd; d++) {
-      if (!restrained[d]) continue;
-      let s = -F[d];
-      for (let q = 0; q < nd; q++) s += K[d][q] * u[q];
-      reactionsByDof[d] = s;
-    }
-    steps.push('Reactions: {R} = [K]{u} − {F} on the restrained degrees of freedom.');
-
-    const reactions = (model.supports || []).map(sp => ({
-      node: sp.node,
-      Rx: sp.rx ? reactionsByDof[2 * sp.node] : 0,
-      Ry: sp.ry ? reactionsByDof[2 * sp.node + 1] : 0,
-    }));
-
-    const memberResults = members.map(m => {
-      const delta = (u[m.dof[2]] - u[m.dof[0]]) * m.c + (u[m.dof[3]] - u[m.dof[1]]) * m.s;
-      const N = (m.E * m.A / m.L) * delta;
-      return { id: m.id, i: m.i, j: m.j, L: m.L, N, state: Math.abs(N) < 1e-9 ? 'zero' : N > 0 ? 'tension' : 'compression' };
-    });
-    steps.push('Member axial force: N = (EA/L)·δ, where δ is the change in length (tension positive).');
-
-    // Equilibrium check
-    let sumFx = 0, sumFy = 0;
-    for (const r of reactions) { sumFx += r.Rx; sumFy += r.Ry; }
-    for (const ld of model.loads || []) { sumFx += ld.fx || 0; sumFy += ld.fy || 0; }
-
-    return {
-      displacements: model.nodes.map((_, i) => ({ node: i, ux: u[2 * i], uy: u[2 * i + 1] })),
-      reactions,
-      members: memberResults,
-      equilibrium: { sumFx, sumFy },
-      steps,
-    };
-  }
-
-  // ---------- Continuous beam: slope-deflection method ----------
-  // model = {
-  //   supports: ['fixed'|'pinned'|'free', ...]   (length = spans + 1; 'pinned' and 'free' both have zero moment at the end)
-  //   spans: [{ L, EI, w (udl, kN/m, downward +), pts:[{P, a}] (point loads, kN downward, a from left end) }]
-  // }
-  function solveBeam(model) {
-    const spans = model.spans;
-    const N = spans.length;
-    if (!N) throw new Error('Add at least one span.');
-    const sup = model.supports;
-    if (!sup || sup.length !== N + 1) throw new Error('Supports must be given for every node (spans + 1).');
-    const steps = [];
-
-    const fem = spans.map(sp => {
-      const L = sp.L, w = sp.w || 0;
-      let fl = -(w * L * L) / 12, fr = (w * L * L) / 12;
-      for (const p of sp.pts || []) {
-        const a = p.a, b = L - a;
-        fl += -(p.P * a * b * b) / (L * L);
-        fr += (p.P * a * a * b) / (L * L);
-      }
-      return { fl, fr };
-    });
-    steps.push('Fixed-end moments (clockwise positive): FEM_ij = −wL²/12 − Pab²/L², FEM_ji = +wL²/12 + Pa²b/L².');
-
-    // Unknowns: rotation at each node that is not fixed
-    const unknownNodes = [];
-    for (let k = 0; k <= N; k++) if (sup[k] !== 'fixed') unknownNodes.push(k);
-    const idxOf = {};
-    unknownNodes.forEach((k, i) => (idxOf[k] = i));
-
-    // End moment at node k from the span touching it, given theta vector (object node->theta)
-    function endMoments(theta) {
-      const Ms = spans.map((sp, s) => {
-        const kk = (2 * sp.EI) / sp.L;
-        const tl = theta[s], tr = theta[s + 1];
-        return {
-          ML: kk * (2 * tl + tr) + fem[s].fl,
-          MR: kk * (2 * tr + tl) + fem[s].fr,
-        };
-      });
-      return Ms;
-    }
-    function residual(thetaVec) {
-      const theta = new Array(N + 1).fill(0);
-      unknownNodes.forEach((k, i) => (theta[k] = thetaVec[i]));
-      const Ms = endMoments(theta);
-      return unknownNodes.map(k => {
-        let sum = 0;
-        if (k < N) sum += Ms[k].ML;          // span to the right: this node is its left end
-        if (k > 0) sum += Ms[k - 1].MR;      // span to the left: this node is its right end
-        return sum;
-      });
-    }
-
-    const zero = new Array(unknownNodes.length).fill(0);
-    const r0 = residual(zero);
-    const A = unknownNodes.map(() => new Array(unknownNodes.length).fill(0));
-    for (let j = 0; j < unknownNodes.length; j++) {
-      const e = zero.slice();
-      e[j] = 1;
-      const rj = residual(e);
-      for (let i = 0; i < unknownNodes.length; i++) A[i][j] = rj[i] - r0[i];
-    }
-    const thetaVec = unknownNodes.length ? solveLinear(A, r0.map(v => -v)) : [];
-    steps.push('Joint equilibrium: Σ(end moments at each unrestrained joint) = 0. Solved for the joint rotations θ.');
-
-    const theta = new Array(N + 1).fill(0);
-    unknownNodes.forEach((k, i) => (theta[k] = thetaVec[i]));
-    const Mend = endMoments(theta);
-
-    // Span statics: reactions, bending moment and shear diagrams
-    const spanResults = spans.map((sp, s) => {
-      const L = sp.L, w = sp.w || 0;
-      const Mi = Mend[s].ML, Mj = Mend[s].MR;
-      const W = w * L + (sp.pts || []).reduce((t, p) => t + p.P, 0);
-      const Wx = w * L * L / 2 + (sp.pts || []).reduce((t, p) => t + p.P * p.a, 0);
-      const Rj = (Wx + Mi + Mj) / L;
-      const Ri = W - Rj;
-      const n = 60;
-      const xs = [], Vs = [], Ms2 = [];
-      for (let q = 0; q <= n; q++) {
-        const x = (L * q) / n;
-        let V = Ri - w * x;
-        let M = Ri * x - (w * x * x) / 2 + Mi;
-        for (const p of sp.pts || []) {
-          if (x > p.a) { V -= p.P; M -= p.P * (x - p.a); }
-        }
-        xs.push(x); Vs.push(V); Ms2.push(M);
-      }
-      return { L, Mleft: Mi, Mright: Mj, Rleft: Ri, Rright: Rj, xs, V: Vs, M: Ms2 };
-    });
-    steps.push('Span statics: R_right = (ΣWx + M_left + M_right)/L, R_left = ΣW − R_right; M(x) = R_left·x − wx²/2 − Σ P(x−a) + M_left.');
-
-    // Support reactions and support moments (sagging convention: hogging negative)
-    const reactions = [];
-    for (let k = 0; k <= N; k++) {
-      const Ry = (k > 0 ? spanResults[k - 1].Rright : 0) + (k < N ? spanResults[k].Rleft : 0);
-      let Mk = 0;
-      if (k > 0) Mk = -spanResults[k - 1].Mright; // sagging at the right end of the left span
-      else if (k < N) Mk = spanResults[0].Mleft;
-      reactions.push({ node: k, type: sup[k], Ry, moment: Mk, theta: theta[k] });
-    }
-    const totalLoad = spans.reduce((t, sp) => t + sp.w * sp.L + (sp.pts || []).reduce((a, p) => a + p.P, 0), 0);
-    const sumR = reactions.reduce((t, r) => t + r.Ry, 0);
-
-    let maxM = { value: 0, x: 0, span: 0 }, maxV = { value: 0, x: 0, span: 0 };
-    spanResults.forEach((sr, s) => {
-      sr.M.forEach((m, q) => { if (Math.abs(m) > Math.abs(maxM.value)) maxM = { value: m, x: sr.xs[q], span: s }; });
-      sr.V.forEach((v, q) => { if (Math.abs(v) > Math.abs(maxV.value)) maxV = { value: v, x: sr.xs[q], span: s }; });
-    });
-
-    return {
-      theta,
-      spans: spanResults.map((sr, s) => ({ ...sr, spanIndex: s })),
-      endMoments: spanResults.map((sr) => ({ left: sr.Mleft, right: sr.Mright })),
-      reactions,
-      maxM,
-      maxV,
-      equilibrium: { totalLoad, sumR, difference: sumR - totalLoad },
-      steps,
-    };
-  }
-
-  // ---------- Design checks (steel, AISC-style, SI units) ----------
-  // Member axial design. A in cm², r in mm, KL in m, fy & E in MPa. Returns capacities in kN.
-  function checkMember({ N, A, fy, KL, r, E = 200000 }) {
-    const phiT = 0.9, phiC = 0.9;
-    const Tn = fy * A / 10;                       // kN (yielding of gross area)
-    const lambda = (KL * 1000) / r;
-    const Fe = (Math.PI ** 2 * E) / (lambda * lambda);
-    const limit = 4.71 * Math.sqrt(E / fy);
-    const Fcr = lambda <= limit ? fy * Math.pow(0.658, fy / Fe) : 0.877 * Fe;
-    const Pn = (Fcr * A) / 10;
-    const isTension = N >= 0;
-    const capacity = isTension ? phiT * Tn : phiC * Pn;
-    const demand = Math.abs(N);
-    return {
-      type: isTension ? 'tension' : 'compression',
-      lambda, Fe, Fcr, Tn, Pn, phi: isTension ? phiT : phiC,
-      capacity, demand,
-      ratio: capacity > 0 ? demand / capacity : Infinity,
-      ok: demand <= capacity,
-    };
-  }
-
-  // Beam flexural check. Z in cm³, fy in MPa, M in kN·m (lateral bracing assumed).
-  function checkBeam({ M, Z, fy }) {
-    const phi = 0.9;
-    const Mn = (fy * Z) / 1000; // kN·m
-    const capacity = phi * Mn;
-    const demand = Math.abs(M);
-    return { Mn, phi, capacity, demand, ratio: capacity > 0 ? demand / capacity : Infinity, ok: demand <= capacity };
-  }
-
-  const api = { solveLinear, solveTruss, solveBeam, checkMember, checkBeam };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  root.StructSolve = api;
-})(typeof window !== 'undefined' ? window : globalThis);
-
-</script>
-<script>
-(function () {
-  const S = window.StructSolve;
-  const $ = id => document.getElementById(id);
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const fmt = (v, d = 2) => (Math.abs(v) < 5e-10 ? 0 : v).toFixed(d);
-  const num = v => Number(v);
-
-  // ---------- Tabs ----------
-  document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('nav.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + b.dataset.tab));
-  }));
-
-  function msg(el, text, kind = 'err') { el.innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; }
-
-  // =====================================================
-  // TRUSS
-  // =====================================================
-  const T = { nodes: [], members: [], supports: [], loads: [] };
-  const SUPPORT_TYPES = { pin: 'Pin (Rx, Ry)', roller_y: 'Roller (Ry)', roller_x: 'Roller (Rx)' };
-
-  function renderTruss() {
-    $('t-nodes').innerHTML = T.nodes.map((n, i) => `<tr>
-      <td>${i}</td>
-      <td><input type="number" step="any" data-k="nodes" data-i="${i}" data-f="x" value="${n.x}"></td>
-      <td><input type="number" step="any" data-k="nodes" data-i="${i}" data-f="y" value="${n.y}"></td>
-      <td><button class="row-del" data-del="nodes" data-i="${i}" aria-label="Delete node">×</button></td></tr>`).join('');
-    $('t-members').innerHTML = T.members.map((m, i) => `<tr>
-      <td>${i + 1}</td>
-      <td><input type="number" min="0" step="1" data-k="members" data-i="${i}" data-f="i" value="${m.i}"></td>
-      <td><input type="number" min="0" step="1" data-k="members" data-i="${i}" data-f="j" value="${m.j}"></td>
-      <td><input type="number" step="any" data-k="members" data-i="${i}" data-f="A" value="${m.A}"></td>
-      <td><button class="row-del" data-del="members" data-i="${i}" aria-label="Delete member">×</button></td></tr>`).join('');
-    $('t-supports').innerHTML = T.supports.map((s, i) => `<tr>
-      <td><input type="number" min="0" step="1" data-k="supports" data-i="${i}" data-f="node" value="${s.node}"></td>
-      <td><select data-k="supports" data-i="${i}" data-f="type">${Object.entries(SUPPORT_TYPES).map(([k, v]) => `<option value="${k}" ${k === s.type ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-      <td><button class="row-del" data-del="supports" data-i="${i}" aria-label="Delete support">×</button></td></tr>`).join('');
-    $('t-loads').innerHTML = T.loads.map((l, i) => `<tr>
-      <td><input type="number" min="0" step="1" data-k="loads" data-i="${i}" data-f="node" value="${l.node}"></td>
-      <td><input type="number" step="any" data-k="loads" data-i="${i}" data-f="fx" value="${l.fx}"></td>
-      <td><input type="number" step="any" data-k="loads" data-i="${i}" data-f="fy" value="${l.fy}"></td>
-      <td><button class="row-del" data-del="loads" data-i="${i}" aria-label="Delete load">×</button></td></tr>`).join('');
-  }
-
-  // Delegated edits for all four truss tables
-  ['t-nodes', 't-members', 't-supports', 't-loads'].forEach(id => {
-    const tb = $(id);
-    tb.addEventListener('input', e => {
-      const t = e.target; if (!t.dataset.k) return;
-      const store = T[t.dataset.k]; const row = store[+t.dataset.i];
-      const f = t.dataset.f;
-      row[f] = (f === 'type') ? t.value : (f === 'x' || f === 'y' || f === 'A' || f === 'fx' || f === 'fy') ? num(t.value) : Math.round(num(t.value));
-    });
-    tb.addEventListener('change', e => { if (e.target.tagName === 'SELECT') renderTruss(); });
-    tb.addEventListener('click', e => {
-      const d = e.target.dataset.del; if (!d) return;
-      const i = +e.target.dataset.i;
-      if (d === 'nodes') {
-        T.nodes.splice(i, 1);
-        T.members = T.members.filter(m => m.i !== i && m.j !== i).map(m => ({ ...m, i: m.i > i ? m.i - 1 : m.i, j: m.j > i ? m.j - 1 : m.j }));
-        T.supports = T.supports.filter(s => s.node !== i).map(s => ({ ...s, node: s.node > i ? s.node - 1 : s.node }));
-        T.loads = T.loads.filter(l => l.node !== i).map(l => ({ ...l, node: l.node > i ? l.node - 1 : l.node }));
-      } else T[d].splice(i, 1);
-      renderTruss();
-    });
-  });
-  $('t-add-node').onclick = () => { T.nodes.push({ x: 0, y: 0 }); renderTruss(); };
-  $('t-add-member').onclick = () => { T.members.push({ i: 0, j: 1, A: 0.001 }); renderTruss(); };
-  $('t-add-support').onclick = () => { T.supports.push({ node: 0, type: 'pin' }); renderTruss(); };
-  $('t-add-load').onclick = () => { T.loads.push({ node: 0, fx: 0, fy: -10 }); renderTruss(); };
-
-  function buildTrussModel() {
-    const E = num($('t-E').value);
-    return {
-      nodes: T.nodes.map(n => ({ x: num(n.x), y: num(n.y) })),
-      members: T.members.map(m => ({ i: m.i, j: m.j, A: num(m.A), E })),
-      supports: T.supports.map(s => ({ node: s.node, rx: s.type === 'pin' || s.type === 'roller_x', ry: s.type === 'pin' || s.type === 'roller_y' })),
-      loads: T.loads.map(l => ({ node: l.node, fx: num(l.fx), fy: num(l.fy) })),
-    };
-  }
-
-  function drawTruss(model, result) {
-    const svg = $('t-svg');
-    const xs = model.nodes.map(n => n.x), ys = model.nodes.map(n => n.y);
-    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-    const W = 640, H = 360, pad = 60;
-    const spanX = Math.max(maxX - minX, 1e-6), spanY = Math.max(maxY - minY, 1e-6);
-    const s = Math.min((W - 2 * pad) / spanX, (H - 2 * pad) / spanY);
-    const offX = (W - s * (maxX - minX)) / 2, offY = (H - s * (maxY - minY)) / 2;
-    const P = model.nodes.map((n, i) => ({ x: offX + (n.x - minX) * s, y: H - offY - (n.y - minY) * s, i }));
-    let out = '';
-    const colorOf = st => st === 'tension' ? 'var(--tension)' : st === 'compression' ? 'var(--compression)' : 'var(--zero)';
-    model.members.forEach((m, k) => {
-      const a = P[m.i], b = P[m.j];
-      const st = result ? result.members[k].state : '';
-      const N = result ? result.members[k].N : null;
-      out += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${colorOf(st)}" stroke-width="4" stroke-linecap="round"/>`;
-      if (N !== null) {
-        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-        out += `<text x="${mx + 6}" y="${my - 6}" font-size="13" fill="var(--ink)" style="paint-order:stroke;stroke:var(--panel);stroke-width:4px">${k + 1}: ${fmt(N, 2)} kN</text>`;
-      } else {
-        out += `<text x="${(a.x + b.x) / 2 + 6}" y="${(a.y + b.y) / 2 - 6}" font-size="12" fill="var(--muted)">M${k + 1}</text>`;
-      }
-    });
-    P.forEach(p => {
-      out += `<circle cx="${p.x}" cy="${p.y}" r="6" fill="var(--panel)" stroke="var(--ink)" stroke-width="2"/>`;
-      out += `<text x="${p.x + 8}" y="${p.y + 18}" font-size="12" fill="var(--muted)">N${p.i}</text>`;
-    });
-    (model.supports || []).forEach(sp => {
-      const p = P[sp.node]; if (!p) return;
-      if (sp.rx && sp.ry) out += `<polygon points="${p.x},${p.y} ${p.x - 12},${p.y + 18} ${p.x + 12},${p.y + 18}" fill="var(--muted)" opacity=".5"/><line x1="${p.x - 16}" y1="${p.y + 18}" x2="${p.x + 16}" y2="${p.y + 18}" stroke="var(--muted)" stroke-width="2"/>`;
-      else out += `<circle cx="${p.x}" cy="${p.y + 8}" r="7" fill="none" stroke="var(--muted)" stroke-width="2"/><line x1="${p.x - 14}" y1="${p.y + 17}" x2="${p.x + 14}" y2="${p.y + 17}" stroke="var(--muted)" stroke-width="2"/>`;
-    });
-    (model.loads || []).forEach(l => {
-      const p = P[l.node]; if (!p) return;
-      const mag = Math.hypot(l.fx, l.fy); if (!mag) return;
-      const L = 55, ux = l.fx / mag, uy = l.fy / mag;
-      const tx = p.x - ux * L, ty = p.y - uy * L; // arrow tail
-      out += `<line x1="${tx}" y1="${ty}" x2="${p.x}" y2="${p.y}" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#arr)"/>`;
-      out += `<text x="${tx + 4}" y="${ty - 4}" font-size="12" fill="var(--accent)">${fmt(mag, 1)} kN</text>`;
-    });
-    svg.innerHTML = `<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--accent)"/></marker></defs>` + out;
-  }
-
-  function runTruss() {
-    const err = $('t-msg');
-    try {
-      if (!T.nodes.length) throw new Error('Add nodes first.');
-      const model = buildTrussModel();
-      model.nodes.forEach((n, i) => { if (!Number.isFinite(n.x) || !Number.isFinite(n.y)) throw new Error(`Node ${i} has invalid coordinates.`); });
-      const r = S.solveTruss(model);
-      msg(err, '');
-      drawTruss(model, r);
-      $('t-results').style.display = '';
-      $('t-reac').innerHTML = r.reactions.map(x => `<tr><td>N${x.node}</td><td class="num">${fmt(x.Rx)}</td><td class="num">${fmt(x.Ry)}</td></tr>`).join('');
-      $('t-forces').innerHTML = r.members.map(m => `<tr><td>${m.id} (N${m.i}–N${m.j})</td><td class="num">${fmt(m.L, 3)}</td><td class="num">${fmt(m.N)}</td><td><span class="pill ${m.state === 'tension' ? 't' : m.state === 'compression' ? 'c' : 'z'}">${m.state}</span></td></tr>`).join('');
-      const eq = r.equilibrium;
-      const ok = Math.abs(eq.sumFx) < 1e-6 && Math.abs(eq.sumFy) < 1e-6;
-      $('t-eq').innerHTML = `ΣFx = ${fmt(eq.sumFx, 6)} kN, ΣFy = ${fmt(eq.sumFy, 6)} kN <span class="pill ${ok ? 'ok' : 'bad'}">${ok ? 'balanced' : 'check'}</span>`;
-      $('t-steps').innerHTML = r.steps.map(s => `<li>${esc(s)}</li>`).join('');
-    } catch (e) {
-      msg(err, e.message);
-      $('t-results').style.display = 'none';
-      try { drawTruss(buildTrussModel(), null); } catch (_) {}
-    }
-  }
-  $('t-solve').onclick = runTruss;
-
-  function loadTrussExample() {
-    // Pratt-style 4-panel truss, 4 m panels, 3 m height, 20 kN loads at the bottom chord
-    T.nodes = [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 8, y: 0 }, { x: 12, y: 0 }, { x: 16, y: 0 }, { x: 4, y: 3 }, { x: 8, y: 3 }, { x: 12, y: 3 }];
-    T.members = [
-      { i: 0, j: 1, A: 0.002 }, { i: 1, j: 2, A: 0.002 }, { i: 2, j: 3, A: 0.002 }, { i: 3, j: 4, A: 0.002 }, // bottom chord
-      { i: 5, j: 6, A: 0.002 }, { i: 6, j: 7, A: 0.002 },                                                     // top chord
-      { i: 0, j: 5, A: 0.002 }, { i: 5, j: 1, A: 0.002 }, { i: 1, j: 6, A: 0.002 }, { i: 6, j: 2, A: 0.002 },  // diagonals and verticals
-      { i: 2, j: 7, A: 0.002 }, { i: 7, j: 3, A: 0.002 }, { i: 4, j: 7, A: 0.002 },
-    ];
-    T.supports = [{ node: 0, type: 'pin' }, { node: 4, type: 'roller_y' }];
-    T.loads = [{ node: 1, fx: 0, fy: -20 }, { node: 2, fx: 0, fy: -20 }, { node: 3, fx: 0, fy: -20 }];
-    renderTruss(); runTruss();
-  }
-  $('t-example').onclick = loadTrussExample;
-
-  // =====================================================
-  // BEAM
-  // =====================================================
-  const B = {
-    supports: ['fixed', 'pinned', 'pinned'],
-    spans: [{ L: 5, EI: 10000, w: 10, pts: '' }],
-  };
-  const BEAM_TYPES = { fixed: 'Fixed', pinned: 'Pinned / roller', free: 'Free end' };
-
-  function renderBeam() {
-    $('b-spans').innerHTML = B.spans.map((s, i) => `<tr>
-      <td>${i + 1}</td>
-      <td><input type="number" step="any" min="0" data-bs="${i}" data-f="L" value="${s.L}"></td>
-      <td><input type="number" step="any" min="0" data-bs="${i}" data-f="EI" value="${s.EI}"></td>
-      <td><input type="number" step="any" data-bs="${i}" data-f="w" value="${s.w}"></td>
-      <td><input type="text" data-bs="${i}" data-f="pts" value="${esc(s.pts)}" placeholder="e.g. 20@2"></td>
-      <td><button class="row-del" data-bdel="${i}" aria-label="Delete span">×</button></td></tr>`).join('');
-    $('b-supports').innerHTML = B.supports.map((t, i) => `<tr><td>N${i}</td><td><select data-bsup="${i}">${Object.entries(BEAM_TYPES).map(([k, v]) => `<option value="${k}" ${k === t ? 'selected' : ''}>${v}</option>`).join('')}</select></td></tr>`).join('');
-  }
-  $('b-spans').addEventListener('input', e => {
-    const t = e.target; if (!t.dataset.bs) return;
-    const s = B.spans[+t.dataset.bs]; const f = t.dataset.f;
-    s[f] = f === 'pts' ? t.value : num(t.value);
-  });
-  $('b-spans').addEventListener('click', e => {
-    if (e.target.dataset.bdel === undefined) return;
-    if (B.spans.length === 1) return;
-    const i = +e.target.dataset.bdel;
-    B.spans.splice(i, 1);
-    B.supports.splice(i + 1, 1);
-    renderBeam();
-  });
-  $('b-supports').addEventListener('change', e => {
-    const i = +e.target.dataset.bsup; B.supports[i] = e.target.value;
-  });
-  $('b-add-span').onclick = () => {
-    B.spans.push({ L: 4, EI: 10000, w: 0, pts: '' });
-    B.supports.push('pinned');
-    renderBeam();
-  };
-
-  function parsePts(str) {
-    if (!str || !str.trim()) return [];
-    return str.split(',').map(tok => tok.trim()).filter(Boolean).map(tok => {
-      const m = tok.match(/^(-?[\d.]+)\s*@\s*(-?[\d.]+)$/);
-      if (!m) throw new Error(`Point load "${tok}" must look like P@a, e.g. 20@2.`);
-      return { P: +m[1], a: +m[2] };
-    });
-  }
-
-  function drawBeam(res) {
-    const svg = $('b-svg');
-    const W = 700, padL = 56, padR = 20, totalL = res.spans.reduce((t, s) => t + s.L, 0);
-    const xscale = (W - padL - padR) / totalL;
-    const beamY = 60;
-    let out = '';
-    // Beam and supports
-    let x0 = padL;
-    res.spans.forEach((s, k) => {
-      out += `<line x1="${x0}" y1="${beamY}" x2="${x0 + s.L * xscale}" y2="${beamY}" stroke="var(--ink)" stroke-width="4"/>`;
-      x0 += s.L * xscale;
-    });
-    let xNode = padL;
-    res.reactions.forEach((r, k) => {
-      const x = xNode;
-      if (r.type === 'fixed') out += `<rect x="${x - 4}" y="${beamY - 22}" width="8" height="44" fill="var(--muted)" opacity=".6"/>`;
-      else if (r.type === 'pinned') out += `<polygon points="${x},${beamY} ${x - 10},${beamY + 16} ${x + 10},${beamY + 16}" fill="var(--muted)" opacity=".6"/>`;
-      if (k < res.spans.length) xNode += res.spans[k].L * xscale;
-      out += `<text x="${x}" y="${beamY - 28}" font-size="12" text-anchor="middle" fill="var(--muted)">N${k}</text>`;
-    });
-    // Diagram helper
-    function diagram(top, title, key, unit, invert) {
-      const H = 150;
-      const vals = res.spans.flatMap(s => s[key]);
-      const vmax = Math.max(1e-9, ...vals.map(Math.abs));
-      const yScale = (H / 2 - 14) / vmax;
-      const yMid = top + H / 2;
-      let pts = [];
-      let xc = padL;
-      res.spans.forEach(s => {
-        s.xs.forEach((x, q) => pts.push([xc + x * xscale, yMid - (invert ? -1 : 1) * s[key][q] * yScale]));
-        xc += s.L * xscale;
-      });
-      const path = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-      const fill = path + ` L${pts[pts.length - 1][0]},${yMid} L${pts[0][0]},${yMid} Z`;
-      out += `<text x="${padL}" y="${top + 12}" font-size="13" fill="var(--ink)" font-weight="600">${title}</text>`;
-      out += `<line x1="${padL}" y1="${yMid}" x2="${W - padR}" y2="${yMid}" stroke="var(--line)" stroke-width="1.5"/>`;
-      out += `<path d="${fill}" fill="var(--accent)" opacity=".18"/><path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
-      const ext = [];
-      pts.forEach((p, q) => { if (q === 0 || q === pts.length - 1) ext.push(p); });
-      const peak = vals.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
-      const pIdx = vals.indexOf(peak);
-      if (pIdx >= 0) {
-        const p = pts[pIdx];
-        out += `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--accent)"/><text x="${p[0] + 6}" y="${p[1] - 6}" font-size="12" fill="var(--ink)">${fmt(peak, 2)} ${unit}</text>`;
-      }
-    }
-    // Keep beam drawing at top, then SFD and BMD
-    out = `<g>${out}</g>`;
-    // Build the two diagrams below
-    const h = 170;
-    let body = '';
-    const beamSVG = out;
-    out = '';
-    diagram(90, 'Shear force V (kN)', 'V', 'kN', false);
-    const sfd = out; out = '';
-    diagram(90, 'Bending moment M (kN·m), sagging +', 'M', 'kN·m', true);
-    const bmd = out; out = '';
-    svg.setAttribute('viewBox', `0 0 ${W} 520`);
-    svg.innerHTML = beamSVG + `<g transform="translate(0,${h - 10})">${sfd}</g><g transform="translate(0,${2 * h + 50})">${bmd}</g>`;
-  }
-
-  function runBeam() {
-    const err = $('b-msg');
-    try {
-      const spans = B.spans.map((s, i) => {
-        if (!(s.L > 0)) throw new Error(`Span ${i + 1} must have a positive length.`);
-        if (!(s.EI > 0)) throw new Error(`Span ${i + 1} must have a positive EI.`);
-        return { L: num(s.L), EI: num(s.EI), w: num(s.w) || 0, pts: parsePts(s.pts) };
-      });
-      const res = S.solveBeam({ supports: B.supports.slice(), spans });
-      msg(err, '');
-      $('b-results').style.display = '';
-      drawBeam(res);
-      $('b-kpis').innerHTML = `
-        <div class="kpi"><span>Max |M|</span><b>${fmt(res.maxM.value)} kN·m</b><span>at ${fmt(res.maxM.x, 2)} m in span ${res.maxM.span + 1}</span></div>
-        <div class="kpi"><span>Max |V|</span><b>${fmt(res.maxV.value)} kN</b><span>at ${fmt(res.maxV.x, 2)} m in span ${res.maxV.span + 1}</span></div>
-        <div class="kpi"><span>Total load</span><b>${fmt(res.equilibrium.totalLoad)} kN</b><span>ΣR = ${fmt(res.equilibrium.sumR)} kN</span></div>`;
-      $('b-reac').innerHTML = res.reactions.map(r => `<tr><td>N${r.node}</td><td>${BEAM_TYPES[r.type]}</td><td class="num">${fmt(r.Ry)}</td><td class="num">${fmt(r.moment)}</td><td class="num">${fmt(r.theta, 5)}</td></tr>`).join('');
-      $('b-ends').innerHTML = res.endMoments.map((e, i) => `<tr><td>Span ${i + 1}</td><td class="num">${fmt(e.left)}</td><td class="num">${fmt(e.right)}</td></tr>`).join('');
-      const ok = Math.abs(res.equilibrium.difference) < 1e-6;
-      $('b-eq').innerHTML = `ΣR − ΣW = ${fmt(res.equilibrium.difference, 6)} kN <span class="pill ${ok ? 'ok' : 'bad'}">${ok ? 'balanced' : 'check'}</span>`;
-      $('b-steps').innerHTML = res.steps.map(s => `<li>${esc(s)}</li>`).join('') +
-        `<li>Slope-deflection per span: <span class="formula">M_ij = (2EI/L)(2θ_i + θ_j) + FEM_ij</span>, <span class="formula">M_ji = (2EI/L)(2θ_j + θ_i) + FEM_ji</span>. No settlement or sway is assumed.</li>`;
-    } catch (e) {
-      msg(err, e.message);
-      $('b-results').style.display = 'none';
-    }
-  }
-  $('b-solve').onclick = runBeam;
-
-  $('b-example').onclick = () => {
-    B.supports = ['pinned', 'pinned', 'pinned'];
-    B.spans = [{ L: 5, EI: 10000, w: 10, pts: '' }, { L: 5, EI: 10000, w: 10, pts: '' }];
-    renderBeam(); runBeam();
-  };
-
-  // =====================================================
-  // DESIGN
-  // =====================================================
-  function show(el, html) { el.innerHTML = html; }
-  $('d-check').onclick = () => {
-    try {
-      const c = S.checkMember({ N: num($('d-N').value), A: num($('d-A').value), fy: num($('d-fy').value), KL: num($('d-KL').value), r: num($('d-r').value) });
-      show($('d-result'), `<h2>Member check</h2>
-        <div class="kpis">
-          <div class="kpi"><span>Demand |N|</span><b>${fmt(c.demand, 1)} kN</b></div>
-          <div class="kpi"><span>Capacity φ·R<sub>n</sub></span><b>${fmt(c.capacity, 1)} kN</b></div>
-          <div class="kpi"><span>Utilisation</span><b>${fmt(c.ratio, 2)}</b></div>
+        <div class="stack">
+          <div class="card">
+            <div class="card-head">
+              <h3><svg><use href="#i-truss"/></svg>Structure</h3>
+              <span class="badge z" id="t-status">Not analysed</span>
+            </div>
+            <div class="stage" id="t-stage">
+              <svg id="t-svg" viewBox="0 0 640 360" role="img" aria-label="Truss diagram"></svg>
+              <div class="tooltip" id="t-tip"></div>
+            </div>
+            <div class="legend">
+              <span><i style="background:var(--tension)"></i>Tension</span>
+              <span><i style="background:var(--compression)"></i>Compression</span>
+              <span><i style="background:var(--zero)"></i>Zero force</span>
+            </div>
+          </div>
+          <div class="card" id="t-results-card">
+            <div class="card-head">
+              <h3><svg><use href="#i-chart"/></svg>Results</h3>
+              <div class="seg" role="tablist" id="t-seg">
+                <button role="tab" aria-selected="true" data-p="reac">Reactions</button>
+                <button role="tab" aria-selected="false" data-p="forces">Forces</button>
+                <button role="tab" aria-selected="false" data-p="steps">Method</button>
+              </div>
+            </div>
+            <div id="t-results"></div>
+          </div>
         </div>
-        <p><span class="pill ${c.ok ? 'ok' : 'bad'}">${c.ok ? 'PASS' : 'FAIL'}</span> ${c.type === 'tension' ? 'Tension yielding' : 'Compression buckling'} governs.</p>
-        <table><tbody>
-          ${c.type === 'tension' ? `<tr><td>Tension yield: P<sub>n</sub> = f<sub>y</sub>A</td><td class="num">${fmt(c.Tn, 1)} kN</td></tr>` : `
-          <tr><td>Slenderness λ = KL/r</td><td class="num">${fmt(c.lambda, 1)}</td></tr>
-          <tr><td>Elastic buckling stress F<sub>e</sub></td><td class="num">${fmt(c.Fe, 1)} MPa</td></tr>
-          <tr><td>Critical stress F<sub>cr</sub></td><td class="num">${fmt(c.Fcr, 1)} MPa</td></tr>
-          <tr><td>Compressive strength P<sub>n</sub> = F<sub>cr</sub>A</td><td class="num">${fmt(c.Pn, 1)} kN</td></tr>`}
-          <tr><td>φ</td><td class="num">${c.phi}</td></tr>
-        </tbody></table>`);
-    } catch (e) { show($('d-result'), `<h2>Member check</h2><div class="msg err">${esc(e.message)}</div>`); }
-  };
-  $('f-check').onclick = () => {
-    try {
-      const c = S.checkBeam({ M: num($('f-M').value), Z: num($('f-Z').value), fy: num($('f-fy').value) });
-      show($('f-result'), `<h2>Beam check</h2>
-        <div class="kpis">
-          <div class="kpi"><span>Demand |M|</span><b>${fmt(c.demand, 1)} kN·m</b></div>
-          <div class="kpi"><span>Capacity φM<sub>n</sub></span><b>${fmt(c.capacity, 1)} kN·m</b></div>
-          <div class="kpi"><span>Utilisation</span><b>${fmt(c.ratio, 2)}</b></div>
-        </div>
-        <p><span class="pill ${c.ok ? 'ok' : 'bad'}">${c.ok ? 'PASS' : 'FAIL'}</span> M<sub>n</sub> = f<sub>y</sub>Z = ${fmt(c.Mn, 1)} kN·m, φ = ${c.phi}.</p>`);
-    } catch (e) { show($('f-result'), `<h2>Beam check</h2><div class="msg err">${esc(e.message)}</div>`); }
-  };
+      </div>
+    </section>
 
-  // ---------- Initial state ----------
-  T.nodes = [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 2, y: 3 }];
-  T.members = [{ i: 0, j: 1, A: 0.001 }, { i: 0, j: 2, A: 0.001 }, { i: 1, j: 2, A: 0.001 }];
-  T.supports = [{ node: 0, type: 'pin' }, { node: 1, type: 'roller_y' }];
-  T.loads = [{ node: 2, fx: 0, fy: -10 }];
-  renderTruss(); runTruss();
-  renderBeam(); runBeam();
-})();
-</script>
+    <!-- ============ BEAM ============ -->
+    <section class="view" id="view-beam">
+      <header class="page-head">
+        <div><h2>Continuous Beam</h2><p>Slope-deflection method with shear and moment diagrams.</p></div>
+        <div class="actions" style="margin:0">
+          <button class="btn" id="b-example"><svg><use href="#i-spark"/></svg>Example</button>
+          <button class="btn btn-primary" id="b-solve"><svg><use href="#i-play"/></svg>Analyse</button>
+        </div>
+      </header>
+      <div class="split">
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h3><svg><use href="#i-beam"/></svg>Spans</h3></div>
+            <table class="tbl"><thead><tr><th>#</th><th>L (m)</th><th>EI</th><th>w (kN/m)</th><th>Point loads</th><th></th></tr></thead><tbody id="b-spans"></tbody></table>
+            <button class="add-row" id="b-add-span">+ Add span</button>
+            <p class="hint">Point loads: <span class="formula">P@a</span>, comma-separated (kN, m from left end). EI in kN·m².</p>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3><svg><use href="#i-design"/></svg>Supports</h3></div>
+            <table class="tbl"><thead><tr><th>Node</th><th>Type</th></tr></thead><tbody id="b-supports"></tbody></table>
+            <p class="hint">Fixed restrains rotation. Pinned or roller gives a zero-moment end.</p>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-head">
+              <h3><svg><use href="#i-chart"/></svg>Diagrams</h3>
+              <span class="badge z" id="b-status">Not analysed</span>
+            </div>
+            <div class="stage" id="b-stage">
+              <svg id="b-svg" viewBox="0 0 700 440" role="img" aria-label="Beam diagrams"></svg>
+              <div class="tooltip" id="b-tip"></div>
+            </div>
+            <div class="legend"><span><i style="background:var(--brand)"></i>Shear V (kN)</span><span><i style="background:var(--brand-2)"></i>Moment M (kN·m), sagging +</span></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3><svg><use href="#i-list"/></svg>Results</h3>
+              <div class="seg" role="tablist" id="b-seg">
+                <button role="tab" aria-selected="true" data-p="reac">Supports</button>
+                <button role="tab" aria-selected="false" data-p="ends">Span ends</button>
+                <button role="tab" aria-selected="false" data-p="steps">Method</button>
+              </div>
+            </div>
+            <div id="b-results"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ DESIGN ============ -->
+    <section class="view" id="view-design">
+      <header class="page-head">
+        <div><h2>Design Checks</h2><p>Steel member and beam capacity checks (teaching aid).</p></div>
+      </header>
+      <div class="split">
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h3><svg><use href="#i-truss"/></svg>Member</h3></div>
+            <div class="field-grid">
+              <label class="field">Axial force N (kN, +tension)<input type="number" id="d-N" value="-120" step="any"></label>
+              <label class="field">Gross area A (cm²)<input type="number" id="d-A" value="20" step="any"></label>
+              <label class="field">Yield fy (MPa)<input type="number" id="d-fy" value="250" step="any"></label>
+              <label class="field">KL (m)<input type="number" id="d-KL" value="3" step="any"></label>
+              <label class="field" style="grid-column:1/-1">Radius of gyration r (mm)<input type="number" id="d-r" value="50" step="any"></label>
+            </div>
+            <div class="actions"><button class="btn btn-primary btn-block" id="d-check"><svg><use href="#i-design"/></svg>Check member</button></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3><svg><use href="#i-beam"/></svg>Beam flexure</h3></div>
+            <div class="field-grid">
+              <label class="field">Design moment M (kN·m)<input type="number" id="f-M" value="60" step="any"></label>
+              <label class="field">Plastic modulus Z (cm³)<input type="number" id="f-Z" value="800" step="any"></label>
+              <label class="field" style="grid-column:1/-1">Yield fy (MPa)<input type="number" id="f-fy" value="250" step="any"></label>
+            </div>
+            <div class="actions"><button class="btn btn-primary btn-block" id="f-check"><svg><use href="#i-design"/></svg>Check beam</button></div>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="card" id="d-result"><div class="empty"><svg><use href="#i-design"/></svg><div>Enter a member and press <b>Check member</b>.</div></div></div>
+          <div class="card" id="f-result"><div class="empty"><svg><use href="#i-beam"/></svg><div>Enter a beam section and press <b>Check beam</b>.</div></div></div>
+          <div class="card">
+            <div class="card-head"><h3><svg><use href="#i-list"/></svg>Basis</h3></div>
+            <ul class="steps">
+              <li>Tension: φt = 0.9, capacity = φ·fy·A.</li>
+              <li>Compression: λ = KL/r, Fe = π²E/λ², Fcr from the AISC-style column curve, φc = 0.9.</li>
+              <li>Flexure: φ = 0.9, Mn = fy·Z (laterally braced, plastic capacity).</li>
+              <li>Verify against your course's design code before relying on these results.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
